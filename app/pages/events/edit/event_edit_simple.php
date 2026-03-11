@@ -101,10 +101,11 @@ $action->submit($event_id ? "Modifier" : "Créer");
 
 page($event_id ? "{$event->name} : Modifier" : "Créer un événement mono-activité")->enableHelp();
 ?>
-<form method="post">
+<form method="post" data-richtext-cleanup="true">
     <?= $action ?>
     <?php render_activity_form($fields, $category_rows, $categories, $v, false, true, null, $activity->id ?? null, $event); ?>
 </form>
+
 <?php if ($event_id): ?>
     <a href="/evenements/<?= $event_id ?>/type" type="button" class="secondary">Changer de type d'événement
         <sl-tooltip content="Vous pouvez passer à un événement complexe pour avoir plusieurs activités"><i
