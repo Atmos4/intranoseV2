@@ -44,7 +44,7 @@ if ($activity_id) {
 }
 
 $v = new Validator($form_values, 'single_activity');
-$fields = build_activity_validator($v, $event->start_date->format("Y-m-d H:i:s"), $event->end_date->format("Y-m-d H:i:s"));
+$fields = build_activity_validator($v, $event->start_date->format("Y-m-d H:i:s"), $event->end_date->format("Y-m-d H:i:s"), null, $event_id ? "event-{$event_id}" : "event-new");
 $name = $fields["name"];
 $type = $fields["type"];
 $start_date = $fields["start_date"];
@@ -101,7 +101,7 @@ $action = actions()
 
 page($activity_id ? "{$activity->name} : Modifier" : "Ajouter une activité")->css("activity_edit.css");
 ?>
-<form method="post">
+<form method="post" data-richtext-cleanup="true">
     <?= $action ?>
     <?php render_activity_form($fields, $category_rows, $categories, $v, false, false, null, $activity->id ?? null, $event); ?>
 </form>

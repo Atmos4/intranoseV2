@@ -181,7 +181,7 @@ page($event_id ? "{$event->name} : Modifier" : "Créer un événement multi-acti
 ?>
 <script src="/assets/js/start-intro.js"></script>
 <div id="form-div">
-    <form method="post" novalidate>
+    <form method="post" data-richtext-cleanup="true" novalidate>
         <?= $action ?>
         <article class="row">
             <?= $v->render_validation() ?>

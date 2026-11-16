@@ -35,7 +35,7 @@ if ($event_id) {
 
 
 $v = new Validator($form_values, 'simple');
-$fields = build_activity_validator($v, $event_id ? $event->start_date->format("Y-m-d H:i:s") : null, $event_id ? $event->end_date->format("Y-m-d H:i:s") : null);
+$fields = build_activity_validator($v, $event_id ? $event->start_date->format("Y-m-d H:i:s") : null, $event_id ? $event->end_date->format("Y-m-d H:i:s") : null, null, $event_id ? "event-{$event_id}" : "event-new");
 $name = $fields["name"];
 $type = $fields["type"];
 $start_date = $fields["start_date"];

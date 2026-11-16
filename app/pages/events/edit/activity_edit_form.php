@@ -26,7 +26,8 @@ for ($i = 0; $i < $category_count; $i++) {
 
 $v = new Validator([]);
 
-$fields = build_activity_validator($v, $event_start, $event_end, $is_complex ? $activity_index : null);
+$fields = build_activity_validator($v, $event_start, $event_end, $is_complex ? $activity_index : null,
+    $is_complex && $activity_id ? "activity-{$activity_id}" : ($event_id ? "event-{$event_id}" : "event-new"));
 
 $category_rows = [];
 foreach ($categories as $index => $cat) {
