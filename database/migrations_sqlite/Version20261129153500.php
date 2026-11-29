@@ -10,11 +10,11 @@ use Doctrine\Migrations\AbstractMigration;
 /**
  * Auto-generated Migration: Please modify to your needs!
  */
-final class Version20261128182815 extends AbstractMigration
+final class Version20261129153500 extends AbstractMigration
 {
     public function getDescription(): string
     {
-        return 'Event cancellation';
+        return 'Event cancelation';
     }
 
     public function up(Schema $schema): void
