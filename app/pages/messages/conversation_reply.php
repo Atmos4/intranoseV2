@@ -12,9 +12,7 @@ $input = $v->textarea("new_message")->placeholder("Message...")->attributes(["ro
 
 if ($v->valid()) {
     $message = $conversation->sendMessage($me_user, $input->value);
-    foreach ($conversation->groups as $g) {
-        MailerFactory::createGroupMessageEmail($g, $message, EventRecipientType::REGISTERED_USERS, "Nouveau message de groupe");
-    }
+    MessageService::sendConversationEmails($conversation, $message, "Nouveau message de groupe");
     Toast::success("Message envoyé 🚀");
     redirect($back);
 }
@@ -23,7 +21,7 @@ page("Nouveau message")->css("group_messages.css");
 ?>
 <?= actions()->back($back) ?>
 <p><i class="fa fa-info-circle"></i> Ce message sera envoyé à tous les membres des groupes suivants :</p>
-<?php MessageService::renderGroupChips($conversation->groups) ?>
+<?php MessageService::renderConversationChips($conversation) ?>
 <br>
 <small>
     Le message doit être écrit en <a href='https://www.markdownguide.org/basic-syntax/' target="#">style

@@ -65,7 +65,7 @@ page("Groupe : " . $group_name)->css("group_view.css");
 
 <div>
     <div class="row">
-        <?php foreach ($group->members as $key => $g_member): ?>
+        <?php foreach ($members ?? [] as $key => $g_member): ?>
             <div class="col-sm-12 col-md-6">
                 <?php UserCard(
                     user: $g_member,
@@ -73,7 +73,7 @@ page("Groupe : " . $group_name)->css("group_view.css");
                     <nav>
                         <ul>
                             <li>
-                                <?php if (check_auth(Access::$EDIT_USERS)): ?>
+                                <?php if ($group && check_auth(Access::$EDIT_USERS)): ?>
                                     <details class="dropdown" dir="rtl">
                                         <summary aria-haspopup="listbox" class="contrast actions">
                                             <i class="fa fa-ellipsis-vertical"></i>

@@ -38,7 +38,7 @@ class MessageService
     public static function getAllGroupMessages(int $limit = 50): array
     {
         return em()->createQuery(
-            "SELECT c, g FROM Conversation c JOIN c.groups g ORDER BY c.id DESC"
+            "SELECT c, g FROM Conversation c LEFT JOIN c.groups g WHERE c.is_club = true OR g.id IS NOT NULL ORDER BY c.id DESC"
         )->getResult();
     }
     /**
@@ -47,6 +47,9 @@ class MessageService
      */
     public static function getConversationEmailList(Conversation $conversation): string
     {
+        if ($conversation->is_club) {
+            return implode(',', array_unique(array_column(RecipientResolver::getClubEmails(), 'real_email')));
+        }
         $group_ids = $conversation->groups->map(fn($g) => $g->id)->toArray();
         if (!$group_ids) {
             return "";
@@ -76,6 +79,34 @@ class MessageService
 
         return implode(',', array_unique(array_merge($user_emails, $family_leader_emails)));
     }
+    /** Sends the email for a conversation message to the club or to each of its groups */
+    public static function sendConversationEmails(Conversation $conversation, Message $message, string $subject)
+    {
+        if ($conversation->is_club) {
+            MailerFactory::createClubMessageEmail($message, $subject);
+            return;
+        }
+        foreach ($conversation->groups as $g) {
+            MailerFactory::createGroupMessageEmail($g, $message, EventRecipientType::REGISTERED_USERS, $subject);
+        }
+    }
+    public static function renderClubChip()
+    { ?>
+        <span class="group-chip" style="--group-color: var(--primary, #888)">
+            <span class="group-dot"></span>
+            <?= htmlspecialchars(GroupService::CLUB_NAME) ?>
+        </span>
+        <?php
+    }
+    public static function renderConversationChips(Conversation $conversation)
+    {
+        if ($conversation->is_club) { ?>
+            <div class="group-chips"><?php self::renderClubChip() ?></div>
+            <?php
+            return;
+        }
+        self::renderGroupChips($conversation->groups);
+    }
     /** @param iterable<UserGroup> $groups */
     public static function renderGroupChips(iterable $groups)
     {
@@ -93,11 +124,9 @@ class MessageService
     public static function renderGroupFeed(Conversation $conversation)
     {
         $conversation_id = $conversation->id;
-        $first_group = $conversation->groups->first();
         $all_groups = $conversation->groups->toArray();
         $visible = array_slice($all_groups, 0, 3);
         $hidden = array_slice($all_groups, 3);
-        $color = ThemeColor::colorsList()[$first_group->color->value];
         $message = em()->createQuery(
             "SELECT m, s FROM Message m JOIN m.sender s
              WHERE m.conversation = :conv
@@ -116,6 +145,7 @@ class MessageService
                     <strong><?= htmlspecialchars($conversation->name) ?></strong>
                 <?php endif ?>
                 <div class="group-chips">
+                    <?php if ($conversation->is_club): self::renderClubChip(); endif ?>
                     <?php foreach ($visible as $group): ?>
                         <span class="group-chip"
                             style="--group-color: <?= ThemeColor::colorsList()[$group->color->value] ?>">

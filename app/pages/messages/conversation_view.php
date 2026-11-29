@@ -6,7 +6,7 @@ if (!$conversation) {
     force_404("Conversation not found");
 }
 
-$group_names = $conversation->groups->map(fn($g) => $g->name)->toArray();
+$group_names = $conversation->is_club ? [GroupService::CLUB_NAME] : $conversation->groups->map(fn($g) => $g->name)->toArray();
 
 $title = $conversation->name ?: ($group_names ? implode(", ", $group_names) : "Conversation");
 $messages = $conversation->getMessages();
@@ -27,5 +27,5 @@ if ($can_manage) {
 <?= $actions ?>
 <p><i class="fa fa-info-circle"></i> Messages envoyés aux groupes suivants :</p>
 <?php
-MessageService::renderGroupChips($conversation->groups);
+MessageService::renderConversationChips($conversation);
 MessageService::renderMessages($messages, $me_user, "/messages/conversation/{$conversation->id}/nouveau");

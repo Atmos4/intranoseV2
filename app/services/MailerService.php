@@ -38,9 +38,18 @@ class MailerFactory
 
     public static function createGroupMessageEmail(UserGroup $group, Message $message, EventRecipientType $recipients = EventRecipientType::REGISTERED_USERS, $subject = "Nouveau message sur l'évenement"): Mailer
     {
-        $template = EmailTemplates::groupMessageEmail($group, $message, $subject);
+        return self::sendGroupMessage($group->name, (string) $group->id, RecipientResolver::getGroupEmails($group), $message, $subject);
+    }
+
+    public static function createClubMessageEmail(Message $message, $subject = "Nouveau message du club"): Mailer
+    {
+        return self::sendGroupMessage(GroupService::CLUB_NAME, GroupService::CLUB_ID, RecipientResolver::getClubEmails(), $message, $subject);
+    }
+
+    private static function sendGroupMessage(string $group_name, string $group_id, array $emails, Message $message, string $subject): Mailer
+    {
+        $template = EmailTemplates::groupMessageEmail($group_name, $group_id, $message, $subject);
         $mailer = Mailer::create();
-        $emails = RecipientResolver::getGroupEmails($group);
 
         logger()->debug("Emails : " . print_r($emails, true));
 
@@ -109,22 +118,21 @@ class EmailTemplates
         ];
     }
 
-    public static function groupMessageEmail(UserGroup $group, Message $message, string $subject): array
+    public static function groupMessageEmail(string $group_name, string $group_id, Message $message, string $subject): array
     {
         $prefix = self::createPrefix();
-        $content = self::buildGroupMessageEmailHtml($group, $message, $subject);
+        $content = self::buildGroupMessageEmailHtml($group_name, $group_id, $message, $subject);
 
         return [
-            'subject' => $prefix . "$group->name : $subject",
+            'subject' => $prefix . "$group_name : $subject",
             'content' => $content,
         ];
     }
 
-    private static function buildGroupMessageEmailHtml(UserGroup $group, Message $message, string $subject): string
+    private static function buildGroupMessageEmailHtml(string $group_name, string $group_id, Message $message, string $subject): string
     {
-        $footer = self::groupEmailFooter($group);
-        $group_name = htmlspecialchars($group->name);
-        $title = "Groupe \"" . $group_name . "\" : " . $subject;
+        $footer = self::groupEmailFooter($group_name, $group_id);
+        $title = "Groupe \"" . htmlspecialchars($group_name) . "\" : " . $subject;
         return self::buildMessageEmailHtml($title, $message, $footer);
     }
 
@@ -221,10 +229,10 @@ class EmailTemplates
         EOD;
     }
 
-    private static function groupEmailFooter(UserGroup $group): string
+    private static function groupEmailFooter(string $group_name, string $group_id): string
     {
         $base_url = env("BASE_URL");
-        $group_name = htmlspecialchars($group->name);
+        $group_name = htmlspecialchars($group_name);
         $compagny_name = env("INTRANOSE") ? "Le Nose" : "Linklub";
 
         return <<<EOD
@@ -236,7 +244,7 @@ class EmailTemplates
                         <strong>Nom :</strong> $group_name
                     </p>
                     <p style="margin:0 0 15px 0;font-size:14px;color:#333333;font-family:Arial,Helvetica,sans-serif;line-height:1.4;">
-                        <a href="$base_url/groupes/$group->id" style="color:#0066cc;text-decoration:underline;">Voir les informations</a>
+                        <a href="$base_url/groupes/$group_id" style="color:#0066cc;text-decoration:underline;">Voir les informations</a>
                     </p>
                     <p style="margin:0;font-size:12px;color:#777777;font-family:Arial,Helvetica,sans-serif;line-height:1.4;">
                         Restez connectés avec votre groupe !<br>
@@ -304,6 +312,11 @@ class RecipientResolver
             $members[$member->id] = $member;
         }
         return self::expandWithGuardians(array_values($members));
+    }
+
+    public static function getClubEmails(): array
+    {
+        return self::expandWithGuardians(UserService::getActiveUserList());
     }
 
     private static function expandWithGuardians(array $users): array

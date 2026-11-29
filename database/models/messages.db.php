@@ -60,6 +60,10 @@ class Conversation
     #[ManyToMany(targetEntity: UserGroup::class, inversedBy: 'conversations')]
     public Collection $groups;
 
+    /** Message addressed to the whole club (virtual group, exclusive with $groups) */
+    #[Column(options: ["default" => false])]
+    public bool $is_club = false;
+
     public function __construct()
     {
         $this->participants = new ArrayCollection();
