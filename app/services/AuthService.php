@@ -11,14 +11,44 @@ class AuthService extends FactoryDependency
     public function tryLogin(string $login, string $password, bool $rememberMe = false, Validator &$v = null): bool
     {
         $v ??= new Validator();
-        if (AuthService::tryMatchUserPassword(UserService::getByLogin($this->em, $login), $password, $rememberMe, $v)) {
-            return true;
+        $user = UserService::getByLogin($this->em, $login);
+        if ($user) {
+            return $this->tryMatchUserPassword($user, $password, $rememberMe, $v);
         }
-        if (AuthService::tryMatchUserPassword(UserService::getByEmail($this->em, $login), $password, $rememberMe, $v)) {
-            return true;
+
+        $users = $this->em->getRepository(User::class)->findBy(['real_email' => $login]);
+        if (!$users) {
+            logger()->info("Login failed: not found", ["login" => $login]);
+            $v->set_error("Utilisateur non trouvé");
+            return false;
         }
-        logger()->info("Login failed: not found", ["login" => $login]);
-        $v->set_error("Utilisateur non trouvé");
+        if (count($users) == 1) {
+            return $this->tryMatchUserPassword($users[0], $password, $rememberMe, $v);
+        }
+
+        return $this->tryLoginWithSharedEmail($users, $login, $password, $rememberMe, $v);
+    }
+
+    /** Several accounts share this email (e.g. family members): pick the active account whose password matches.
+     * @param User[] $users
+     */
+    private function tryLoginWithSharedEmail(array $users, string $email, string $password, bool $rememberMe, Validator &$v): bool
+    {
+        $matches = array_values(array_filter(
+            $users,
+            fn(User $u) => $u->status == UserStatus::ACTIVE && password_verify($password, $u->password)
+        ));
+
+        if (count($matches) == 1) {
+            return $this->tryMatchUserPassword($matches[0], $password, $rememberMe, $v);
+        }
+
+        if (count($matches) > 1) {
+            logger()->warning("Login failed: {count} accounts share email {email} and password", ["count" => count($matches), "email" => $email]);
+        } else {
+            logger()->info("Login failed: wrong password for shared email {email}", ["email" => $email]);
+        }
+        $v->set_error("Plusieurs comptes utilisent cette adresse mail. Connectez-vous avec votre identifiant.");
         return false;
     }
 
@@ -37,8 +67,8 @@ class AuthService extends FactoryDependency
 
                 if ($result->success) {
                     logger()->info("Activation email sent to user {login}", ["login" => $user->login]);
-                    $v->set_success("Un email a été envoyé à l'adresse " . MailHelper::obfuscate($user->real_email))
-                        . ". Utilisez-le pour activer votre compte.";
+                    $v->set_success("Un email a été envoyé à l'adresse " . MailHelper::obfuscate($user->real_email)
+                        . ". Utilisez-le pour activer votre compte.");
                     $this->em->flush();
                     return false;
                 } else {
