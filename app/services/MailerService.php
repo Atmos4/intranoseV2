@@ -314,7 +314,6 @@ class EmailTemplates
                         <a href="$base_url/messages/conversation/{$conversation->id}" style="color:#0066cc;text-decoration:underline;">Voir la conversation</a>
                     </p>
                     <p style="margin:0;font-size:12px;color:#777777;font-family:Arial,Helvetica,sans-serif;line-height:1.4;">
-                        Restez connectés avec votre groupe !<br>
                         $club_name<br>
                     </p>
                 </td>
