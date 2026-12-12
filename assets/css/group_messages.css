@@ -10,23 +10,35 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0.4rem 0.9rem;
-  min-width: 0;
   margin-bottom: var(--pico-spacing);
-}
-
-header .group-chips {
-  margin-bottom: 0;
-}
-
-.group-more {
-  color: var(--pico-muted-color);
+  font-weight: bold;
 }
 
 .group-chip {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-  font-weight: bold;
+}
+
+header .group-chips {
+  margin-bottom: 0;
+}
+
+.group-chips.small {
+  font-size: 0.8em;
+  font-weight: normal;
+}
+
+.group-chips.small .group-chip {
+  gap: 0.35rem;
+}
+
+.group-chips.small .group-dot {
+  width: 0.7rem;
+}
+
+.group-more {
+  color: var(--pico-muted-color);
 }
 
 .group-dot {

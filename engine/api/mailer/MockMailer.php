@@ -28,10 +28,17 @@ class MockMailer extends Mailer
         return $this;
     }
 
+    public function replyTo(string $email, string $name = ""): self
+    {
+        $this->mockedMail->reply_to = $email;
+        return $this;
+    }
+
     public function send(): MailResult
     {
         logger()->debug("MockMailer: sent email to {address} with subject {subject}", [
             "address" => $this->mockedMail->addresses,
+            "reply_to" => $this->mockedMail->reply_to,
             "subject" => $this->mockedMail->subject,
             "content" => $this->mockedMail->content,
         ]);
@@ -44,4 +51,5 @@ class MockedEmail
     public array $addresses;
     public string $subject;
     public string $content;
+    public ?string $reply_to = null;
 }

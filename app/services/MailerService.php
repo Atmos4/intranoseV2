@@ -49,24 +49,24 @@ class MailerFactory
         return $mailer;
     }
 
-    public static function createGroupMessageEmail(UserGroup $group, Message $message, EventRecipientType $recipients = EventRecipientType::REGISTERED_USERS, $subject = "Nouveau message sur l'évenement"): Mailer
+    /**
+     * Sends a single email for a conversation message to all members of its groups (or the whole club),
+     * deduplicated across groups, without the sender, with the sender as Reply-To.
+     */
+    public static function createConversationMessageEmail(Conversation $conversation, Message $message): Mailer
     {
-        return self::sendGroupMessage($group->name, (string) $group->id, RecipientResolver::getGroupEmails($group), $message, $subject);
-    }
-
-    public static function createClubMessageEmail(Message $message, $subject = "Nouveau message du club"): Mailer
-    {
-        return self::sendGroupMessage(GroupService::CLUB_NAME, GroupService::CLUB_ID, RecipientResolver::getClubEmails(), $message, $subject);
-    }
-
-    private static function sendGroupMessage(string $group_name, string $group_id, array $emails, Message $message, string $subject): Mailer
-    {
-        $template = EmailTemplates::groupMessageEmail($group_name, $group_id, $message, $subject);
+        $template = EmailTemplates::conversationMessageEmail($conversation, $message);
         $mailer = Mailer::create();
 
-        logger()->debug("Emails : " . print_r($emails, true));
+        $users = self::formatEmailsForBulk(RecipientResolver::getConversationEmails($conversation));
+        $sender = $message->sender;
+        if (!empty($sender->real_email)) {
+            unset($users[$sender->real_email]);
+            $mailer->replyTo($sender->real_email, $sender->first_name . ' ' . $sender->last_name);
+        }
 
-        $users = self::formatEmailsForBulk($emails);
+        logger()->debug("Emails : " . print_r(array_keys($users), true));
+
         if (!empty($users)) {
             $mailer->createBulkEmails($users, $template['subject'], $template['content'])->send();
         }
@@ -165,22 +165,41 @@ class EmailTemplates
         ];
     }
 
-    public static function groupMessageEmail(string $group_name, string $group_id, Message $message, string $subject): array
+    public static function conversationMessageEmail(Conversation $conversation, Message $message): array
     {
-        $prefix = self::createPrefix();
-        $content = self::buildGroupMessageEmailHtml($group_name, $group_id, $message, $subject);
+        $group_names = $conversation->is_club
+            ? [GroupService::CLUB_NAME]
+            : $conversation->groups->map(fn($g) => $g->name)->toArray();
+        $subject = $conversation->name ?: "Nouveau message";
+
+        $quoted_names = array_map(fn($n) => "\"" . htmlspecialchars($n) . "\"", $group_names);
+        $label = (count($group_names) > 1 ? "Groupes " : "Groupe ") . self::summarizeNames($quoted_names, 3);
+        $title = $label . " : " . htmlspecialchars($subject);
+        // The footer keeps the full list of groups
+        $footer = self::conversationEmailFooter($conversation, $group_names);
 
         return [
-            'subject' => $prefix . "$group_name : $subject",
-            'content' => $content,
+            'subject' => self::createPrefix() . self::summarizeNames($group_names, 2, 40) . " : $subject",
+            'content' => self::buildMessageEmailHtml($title, $message, $footer),
         ];
     }
 
-    private static function buildGroupMessageEmailHtml(string $group_name, string $group_id, Message $message, string $subject): string
+    /**
+     * Joins at most $max names (and at most $max_length characters when given),
+     * then adds "+N" for the names left out: "A, B +3".
+     */
+    private static function summarizeNames(array $names, int $max, ?int $max_length = null): string
     {
-        $footer = self::groupEmailFooter($group_name, $group_id);
-        $title = "Groupe \"" . htmlspecialchars($group_name) . "\" : " . $subject;
-        return self::buildMessageEmailHtml($title, $message, $footer);
+        $shown = [];
+        foreach ($names as $name) {
+            $candidate = implode(", ", [...$shown, $name]);
+            if (count($shown) >= $max || ($shown && $max_length !== null && mb_strlen($candidate) > $max_length)) {
+                break;
+            }
+            $shown[] = $name;
+        }
+        $hidden = count($names) - count($shown);
+        return implode(", ", $shown) . ($hidden > 0 ? " +$hidden" : "");
     }
 
     private static function buildEventMessageEmailHtml(Event $event, Message $message, string $subject)
@@ -276,22 +295,23 @@ class EmailTemplates
         EOD;
     }
 
-    private static function groupEmailFooter(string $group_name, string $group_id): string
+    private static function conversationEmailFooter(Conversation $conversation, array $group_names): string
     {
         $base_url = env("BASE_URL");
-        $group_name = htmlspecialchars($group_name);
+        $groups = htmlspecialchars(implode(", ", $group_names));
+        $groups_label = count($group_names) > 1 ? "Groupes" : "Groupe";
         $club_name = htmlspecialchars(self::getAppName());
 
         return <<<EOD
         <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="border-collapse:collapse;background-color:#e8e8e8;margin-top:20px;">
             <tr>
                 <td style="padding:10px;">
-                    <h3 style="margin:0 0 15px 0;font-size:16px;color:#111111;font-family:Arial,Helvetica,sans-serif;line-height:1.3;">Détails du groupe</h3>
+                    <h3 style="margin:0 0 15px 0;font-size:16px;color:#111111;font-family:Arial,Helvetica,sans-serif;line-height:1.3;">Détails de la conversation</h3>
                     <p style="margin:0 0 10px 0;font-size:14px;color:#333333;font-family:Arial,Helvetica,sans-serif;line-height:1.4;">
-                        <strong>Nom :</strong> $group_name
+                        <strong>$groups_label :</strong> $groups
                     </p>
                     <p style="margin:0 0 15px 0;font-size:14px;color:#333333;font-family:Arial,Helvetica,sans-serif;line-height:1.4;">
-                        <a href="$base_url/groupes/$group_id" style="color:#0066cc;text-decoration:underline;">Voir les informations</a>
+                        <a href="$base_url/messages/conversation/{$conversation->id}" style="color:#0066cc;text-decoration:underline;">Voir la conversation</a>
                     </p>
                     <p style="margin:0;font-size:12px;color:#777777;font-family:Arial,Helvetica,sans-serif;line-height:1.4;">
                         Restez connectés avec votre groupe !<br>
@@ -349,21 +369,57 @@ class RecipientResolver
             EventRecipientType::ALL_USERS => UserService::getActiveUserList(),
         };
 
-        return self::expandWithGuardians($users);
+        return self::expandRecipients($users);
     }
 
-    public static function getGroupEmails(UserGroup $group): array
+    /** Members of all the conversation's groups (or the whole club), each user once, expanded with expandRecipients() */
+    public static function getConversationEmails(Conversation $conversation): array
     {
-        $members = [];
-        foreach ($group->members as $member) {
-            $members[$member->id] = $member;
+        if ($conversation->is_club) {
+            $members = UserService::getActiveUserList();
+        } else {
+            $members = [];
+            foreach ($conversation->groups as $group) {
+                foreach ($group->members as $member) {
+                    $members[$member->id] = $member;
+                }
+            }
+            $members = array_values($members);
         }
-        return self::expandWithGuardians(array_values($members));
+        return self::expandRecipients($members);
     }
 
-    public static function getClubEmails(): array
+    /**
+     * Emails of the given users, plus their guardians and the family leaders
+     * of users who are not family leaders themselves. Same rule for every email.
+     */
+    private static function expandRecipients(array $users): array
     {
-        return self::expandWithGuardians(UserService::getActiveUserList());
+        return array_merge(self::expandWithGuardians($users), self::getFamilyLeaderEmails($users));
+    }
+
+    /** Emails of the family leaders of the given users who are not family leaders themselves */
+    private static function getFamilyLeaderEmails(array $users): array
+    {
+        $family_ids = [];
+        foreach ($users as $user) {
+            if (!$user->family_leader && $user->family) {
+                $family_ids[$user->family->id] = true;
+            }
+        }
+        if (!$family_ids) {
+            return [];
+        }
+        $emails = em()->createQuery('
+            SELECT DISTINCT fl.real_email
+            FROM User fl
+            WHERE IDENTITY(fl.family) IN (:fids)
+            AND fl.family_leader = true
+            AND fl.real_email IS NOT NULL AND fl.real_email != \'\'
+            ')
+            ->setParameter("fids", array_keys($family_ids))
+            ->getSingleColumnResult();
+        return array_map(fn($e) => ["real_email" => $e], $emails);
     }
 
     private static function expandWithGuardians(array $users): array

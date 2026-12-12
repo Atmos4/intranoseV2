@@ -44,54 +44,15 @@ class MessageService
             "SELECT c, g FROM Conversation c LEFT JOIN c.groups g WHERE c.is_club = true OR g.id IS NOT NULL ORDER BY c.id DESC"
         )->getResult();
     }
-    /**
-     * Comma-separated emails of all members of the conversation's groups,
-     * plus the family leaders of members who are not family leaders themselves.
-     */
+    /** Comma-separated emails of the conversation's recipients: the same list the message emails are sent to */
     public static function getConversationEmailList(Conversation $conversation): string
     {
-        if ($conversation->is_club) {
-            return implode(',', array_unique(array_column(RecipientResolver::getClubEmails(), 'real_email')));
-        }
-        $group_ids = $conversation->groups->map(fn($g) => $g->id)->toArray();
-        if (!$group_ids) {
-            return "";
-        }
-
-        $user_emails = em()->createQuery('
-        SELECT DISTINCT u.real_email
-        FROM User u
-        JOIN u.groups g
-        WHERE g.id IN (:gids) AND u.real_email IS NOT NULL AND u.real_email != \'\'
-        ')
-            ->setParameter("gids", $group_ids)
-            ->getSingleColumnResult();
-
-        $family_leader_emails = em()->createQuery('
-        SELECT DISTINCT fl.real_email
-        FROM User u
-        JOIN u.groups g
-        JOIN User fl WITH fl.family = u.family
-        WHERE g.id IN (:gids)
-        AND u.family_leader = false
-        AND fl.family_leader = true
-        AND fl.real_email IS NOT NULL AND fl.real_email != \'\'
-        ')
-            ->setParameter("gids", $group_ids)
-            ->getSingleColumnResult();
-
-        return implode(',', array_unique(array_merge($user_emails, $family_leader_emails)));
+        return implode(',', array_unique(array_column(RecipientResolver::getConversationEmails($conversation), 'real_email')));
     }
-    /** Sends the email for a conversation message to the club or to each of its groups */
-    public static function sendConversationEmails(Conversation $conversation, Message $message, string $subject)
+    /** Sends one email for a conversation message to all its recipients */
+    public static function sendConversationEmails(Conversation $conversation, Message $message)
     {
-        if ($conversation->is_club) {
-            MailerFactory::createClubMessageEmail($message, $subject);
-            return;
-        }
-        foreach ($conversation->groups as $g) {
-            MailerFactory::createGroupMessageEmail($g, $message, EventRecipientType::REGISTERED_USERS, $subject);
-        }
+        MailerFactory::createConversationMessageEmail($conversation, $message);
     }
     public static function renderClubChip()
     { ?>
@@ -147,7 +108,7 @@ class MessageService
                 <?php if ($conversation->name): ?>
                     <strong><?= htmlspecialchars($conversation->name) ?></strong>
                 <?php endif ?>
-                <div class="group-chips">
+                <div class="group-chips<?= $conversation->name ? " small" : "" ?>">
                     <?php if ($conversation->is_club): self::renderClubChip(); endif ?>
                     <?php foreach ($visible as $group): ?>
                         <span class="group-chip"

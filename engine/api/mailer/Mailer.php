@@ -76,6 +76,12 @@ class Mailer extends FactoryDependency
         return $this;
     }
 
+    public function replyTo(string $email, string $name = ""): self
+    {
+        $this->mail->addReplyTo($email, $name);
+        return $this;
+    }
+
     public function send(): MailResult
     {
         try {
