@@ -106,6 +106,7 @@ function render_activity_form(
  * @param string|null $event_start  Event start date string for min/max bounds (submitted or entity value).
  * @param string|null $event_end    Event end date string for min/max bounds (submitted or entity value).
  * @param int|null   $index  Activity index (used to build field name prefix).
+ * @param string|null $session_id  Session ID used for rich text image uploads.
  *
  * @return array {
  *   id: mixed,
@@ -119,7 +120,7 @@ function render_activity_form(
  *   deadline: DateTimeField,
  * }
  */
-function build_activity_validator(Validator $v, ?string $event_start, ?string $event_end, ?int $index = null): array
+function build_activity_validator(Validator $v, ?string $event_start, ?string $event_end, ?int $index = null, ?string $session_id = null): array
 {
     $p = !is_null($index) ? "activity_{$index}_" : "";
 
@@ -148,7 +149,10 @@ function build_activity_validator(Validator $v, ?string $event_start, ?string $e
 
     $location_label = $v->text("{$p}location_label")->label("Nom du Lieu")->required();
     $location_url = $v->url("{$p}location_url")->label("URL du lieu");
-    $description = $v->textarea("{$p}description")->label("Description de l'activité");
+    $description = $v->richtext("{$p}description")->label("Description de l'activité")->min_height(200);
+    if ($session_id) {
+        $description->session_id($session_id);
+    }
 
     $deadline = $v->date_time("{$p}deadline")
         ->max($start_date->value ? date_create($start_date->value)->format("Y-m-d H:i:s") : "", "Doit être avant le jour et l'heure de l'activité")

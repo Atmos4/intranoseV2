@@ -35,7 +35,7 @@ if ($event_id) {
 
 
 $v = new Validator($form_values, 'simple');
-$fields = build_activity_validator($v, $event_id ? $event->start_date->format("Y-m-d H:i:s") : null, $event_id ? $event->end_date->format("Y-m-d H:i:s") : null);
+$fields = build_activity_validator($v, $event_id ? $event->start_date->format("Y-m-d H:i:s") : null, $event_id ? $event->end_date->format("Y-m-d H:i:s") : null, null, $event_id ? "event-{$event_id}" : "event-new");
 $name = $fields["name"];
 $type = $fields["type"];
 $start_date = $fields["start_date"];
@@ -101,10 +101,11 @@ $action->submit($event_id ? "Modifier" : "Créer");
 
 page($event_id ? "{$event->name} : Modifier" : "Créer un événement mono-activité")->enableHelp();
 ?>
-<form method="post">
+<form method="post" data-richtext-cleanup="true">
     <?= $action ?>
     <?php render_activity_form($fields, $category_rows, $categories, $v, false, true, null, $activity->id ?? null, $event); ?>
 </form>
+
 <?php if ($event_id): ?>
     <a href="/evenements/<?= $event_id ?>/type" type="button" class="secondary">Changer de type d'événement
         <sl-tooltip content="Vous pouvez passer à un événement complexe pour avoir plusieurs activités"><i

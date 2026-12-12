@@ -12,7 +12,8 @@
     "monolog/monolog": "^3.4",
     "erusev/parsedown": "^1.7",
     "minishlink/web-push": "^9.0",
-    "eluceo/ical": "^2.14"
+    "eluceo/ical": "^2.14",
+    "ezyang/htmlpurifier": "^4.18"
   },
   "autoload": {
     "classmap": [

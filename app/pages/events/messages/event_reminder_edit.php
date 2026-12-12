@@ -5,15 +5,9 @@ $event = em()->find(Event::class, $event_id);
 $me_user = User::getMain();
 $v = new Validator(action: "new_message");
 
-$message_text = <<<EOL
-Bonjour à tous,
+$message_text = "<p>Bonjour à tous,</p><p><br></p><p>Rappel, pensez à vous inscrire !</p><p><br></p><p>L'équipe d'organisation.</p>";
 
-Rappel, pensez à vous inscrire !
-
-L'équipe d'organisation. 
-EOL;
-
-$input = $v->textarea("new_message")->placeholder("Message...")->attributes(["rows" => 10])->autocomplete("off");
+$input = $v->richtext("new_message")->placeholder("Message...")->min_height(200)->enable_images(false)->required("Le message est vide");
 $input->value = $input->value ?: $message_text;
 $recipient_type = $v->select("recipient_type")->options(EventRecipientType::options($event->groups->isEmpty()))->label("Destinataires");
 
@@ -33,10 +27,6 @@ page("Nouveau rappel pour : " . $event->name)->enableHelp();
     <?= $recipient_type ?>
     <small>Groupes de l'événement : <?= GroupService::renderTags($event->groups, is_div: false) ?></small>
     <hr>
-    <small>
-        Le message doit être écrit en <a href='https://www.markdownguide.org/basic-syntax/' target="#">style
-            markdown</a>
-    </small>
     <?= $input ?>
     <button type="submit"><i class="fa fa-paper-plane"></i></button>
 </form>

@@ -212,7 +212,7 @@ class EmailTemplates
 
     private static function buildMessageEmailHtml(string $title, Message $message, string $footer): string
     {
-        $message_html = (new Parsedown())->text($message->content);
+        $message_html = richtext($message->content);
         $sender_name = htmlspecialchars($message->sender->first_name . ' ' . $message->sender->last_name);
         $sent_at = $message->sentAt->format("d/m H:i");
 
@@ -314,7 +314,6 @@ class EmailTemplates
                         <a href="$base_url/messages/conversation/{$conversation->id}" style="color:#0066cc;text-decoration:underline;">Voir la conversation</a>
                     </p>
                     <p style="margin:0;font-size:12px;color:#777777;font-family:Arial,Helvetica,sans-serif;line-height:1.4;">
-                        Restez connectés avec votre groupe !<br>
                         $club_name<br>
                     </p>
                 </td>
