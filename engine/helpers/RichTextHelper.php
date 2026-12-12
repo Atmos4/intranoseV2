@@ -20,21 +20,151 @@ class RichTextHelper
             return '';
         }
 
-        // Remove script tags (double safety)
-        $html = preg_replace('/<script\b[^>]*>(.*?)<\/script>/is', '', $html);
-
-        // Remove dangerous attributes
-        $html = preg_replace('/\s*on\w+\s*=\s*["\'][^"\']*["\']/i', '', $html);
-
-        // Optionally remove images
-        if ($stripImages) {
-            $html = preg_replace('/<img[^>]+>/i', '', $html);
+        // Content written before the rich text editor is Markdown
+        if (!self::isHtml($html)) {
+            $html = (new Parsedown())->text($html);
         }
 
-        // Add target="_blank" to links for security
-        $html = preg_replace('/<a\s+([^>]*?)href=/i', '<a $1target="_blank" rel="noopener noreferrer" href=', $html);
+        return self::purifier($stripImages)->purify(self::normalizeQuillMarkup($html));
+    }
 
-        return $html;
+    /** @var array<string, HTMLPurifier> one instance per configuration */
+    private static array $purifiers = [];
+
+    /**
+     * Allow-list sanitizer: everything not listed (scripts, event handlers, styles,
+     * iframes, svg, javascript: and data: URIs...) is removed
+     */
+    private static function purifier(bool $stripImages): HTMLPurifier
+    {
+        $key = $stripImages ? 'no-images' : 'default';
+        if (isset(self::$purifiers[$key])) {
+            return self::$purifiers[$key];
+        }
+
+        // style is only kept on inline tags (text colour / highlight) and list items (checklists),
+        // and limited to the properties below
+        $allowed = 'p,br,span[style],strong[style],b[style],em[style],i[style],u[style],s[style],del,'
+            . 'blockquote,pre,code,hr,h1,h2,h3,h4,h5,h6,ul,ol,li[style],a[href|title|style],'
+            . 'table,thead,tbody,tr,th,td';
+        if (!$stripImages) {
+            $allowed .= ',img[src|alt|title|width|height]';
+        }
+
+        $config = HTMLPurifier_Config::createDefault();
+        $config->set('HTML.Allowed', $allowed);
+        $config->set('CSS.AllowedProperties', ['color', 'background-color', 'list-style-type']);
+        $config->set('URI.AllowedSchemes', ['http' => true, 'https' => true, 'mailto' => true, 'tel' => true]);
+        // Links open in a new tab, with rel="noopener noreferrer"
+        $config->set('HTML.TargetBlank', true);
+        $config->set('Attr.AllowedFrameTargets', ['_blank']);
+
+        $cache_dir = base_path() . '/database/cache/htmlpurifier';
+        if (is_dir($cache_dir) || @mkdir($cache_dir, 0775, true)) {
+            $config->set('Cache.SerializerPath', $cache_dir);
+        } else {
+            $config->set('Cache.DefinitionImpl', null);
+        }
+
+        return self::$purifiers[$key] = new HTMLPurifier($config);
+    }
+
+    /**
+     * Quill 2 stores every list as a flat <ol> whose items carry data-list="ordered|bullet|
+     * checked|unchecked" and a ql-indent-N class for nesting, and code blocks as nested <div>s:
+     * all of this only renders properly inside the editor, so turn it into standard HTML
+     * (nested <ul>/<ol>, checklists as ☐/☑ items) that also works in emails
+     */
+    private static function normalizeQuillMarkup(string $html): string
+    {
+        if (!str_contains($html, 'data-list=') && !str_contains($html, 'ql-code-block')) {
+            return $html;
+        }
+
+        $doc = new DOMDocument();
+        $previous = libxml_use_internal_errors(true);
+        $doc->loadHTML('<?xml encoding="UTF-8"><div id="richtext-root">' . $html . '</div>', LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD);
+        libxml_clear_errors();
+        libxml_use_internal_errors($previous);
+        $xpath = new DOMXPath($doc);
+
+        foreach (iterator_to_array($xpath->query('//ol[li[@data-list]]')) as $ol) {
+            self::rebuildQuillList($doc, $ol);
+        }
+
+        // <div class="ql-code-block-container"><div class="ql-code-block">line</div>... -> <pre><code>
+        foreach (iterator_to_array($xpath->query('//div[contains(@class, "ql-code-block-container")]')) as $container) {
+            $lines = [];
+            foreach ($xpath->query('.//div[contains(@class, "ql-code-block")]', $container) as $line) {
+                $lines[] = $line->textContent;
+            }
+            $pre = $doc->createElement('pre');
+            $pre->appendChild($doc->createElement('code'))->appendChild($doc->createTextNode(implode("\n", $lines)));
+            $container->parentNode->replaceChild($pre, $container);
+        }
+
+        $root = $xpath->query('//div[@id="richtext-root"]')->item(0);
+        $result = '';
+        foreach ($root->childNodes as $child) {
+            $result .= $doc->saveHTML($child);
+        }
+        return $result;
+    }
+
+    /**
+     * Replace a flat Quill list by nested <ul>/<ol>, a new list starting whenever the type
+     * changes at a given level
+     */
+    private static function rebuildQuillList(DOMDocument $doc, DOMElement $ol): void
+    {
+        /** @var array<int, array{level: int, type: string, list: DOMElement}> $stack open lists, innermost last */
+        $stack = [];
+        foreach (iterator_to_array($ol->childNodes) as $li) {
+            if (!$li instanceof DOMElement || $li->tagName !== 'li') {
+                continue;
+            }
+            $type = $li->getAttribute('data-list') ?: 'bullet';
+            $type = in_array($type, ['checked', 'unchecked']) ? 'check' : $type;
+            $level = preg_match('/\bql-indent-(\d+)\b/', $li->getAttribute('class'), $m) ? (int) $m[1] : 0;
+
+            // Close deeper lists, and the list at this level if its type differs
+            while ($stack && (end($stack)['level'] > $level
+                || (end($stack)['level'] === $level && end($stack)['type'] !== $type))) {
+                array_pop($stack);
+            }
+
+            if (!$stack || end($stack)['level'] < $level) {
+                $list = $doc->createElement($type === 'ordered' ? 'ol' : 'ul');
+                if (!$stack) {
+                    $ol->parentNode->insertBefore($list, $ol);
+                } else {
+                    // A sub-list goes inside the last item of its parent list
+                    $parent = end($stack)['list'];
+                    ($parent->lastChild instanceof DOMElement ? $parent->lastChild : $parent)->appendChild($list);
+                }
+                $stack[] = ['level' => $level, 'type' => $type, 'list' => $list];
+            }
+
+            if ($type === 'check') {
+                $li->setAttribute('style', 'list-style-type: none');
+                // U+FE0E: plain ☑ glyph instead of the emoji, to match ☐
+                $box = $li->getAttribute('data-list') === 'checked' ? "☑\u{FE0E}" : '☐';
+                $li->insertBefore($doc->createTextNode($box . ' '), $li->firstChild);
+            }
+            $li->removeAttribute('data-list');
+            $li->removeAttribute('class');
+            end($stack)['list']->appendChild($li);
+        }
+        $ol->parentNode->removeChild($ol);
+    }
+
+    /**
+     * Whether content comes from the rich text editor, which always wraps it in block tags,
+     * rather than being legacy Markdown
+     */
+    public static function isHtml(?string $content): bool
+    {
+        return preg_match('/<(p|h[1-6]|ul|ol|blockquote|pre)\b[^>]*>/i', $content ?? '') === 1;
     }
 
     /**

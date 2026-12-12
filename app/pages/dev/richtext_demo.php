@@ -22,12 +22,11 @@ if ($v1->valid()) {
     ]);
 }
 
-// Example 2: Simple editor (no images, no code)
+// Example 2: Simple editor (no images)
 $v2 = new Validator(action: "example_simple");
 $content_simple = $v2->richtext("content_simple")
     ->label("Simple Editor (No Images)")
     ->enable_images(false)
-    ->enable_code(false)
     ->min_height(150)
     ->placeholder("A simpler editor for basic formatting...");
 
@@ -57,8 +56,7 @@ $content_text = $v4->richtext("content_text")
     ->label("Text & Links Only")
     ->enable_images(false)
     ->enable_links(true)
-    ->enable_code(true)
-    ->placeholder("Perfect for text-based content with links and code snippets...");
+    ->placeholder("Perfect for text-based content with links...");
 
 if ($v4->valid()) {
     Toast::success("Text content saved!");
@@ -184,7 +182,6 @@ page("Rich Text Editor - Examples")->enableHelp();
     <div class="code-block">
         <code>$editor = $v->richtext("content")
     ->enable_images(false)
-    ->enable_code(false)
     ->min_height(150);</code>
     </div>
 
@@ -229,8 +226,7 @@ page("Rich Text Editor - Examples")->enableHelp();
     <div class="code-block">
         <code>$editor = $v->richtext("content")
     ->enable_images(false)
-    ->enable_links(true)
-    ->enable_code(true);</code>
+    ->enable_links(true);</code>
     </div>
 
     <form method="post">
@@ -330,7 +326,6 @@ await quillManager.cleanupFormEditors(formElement);</code>
     <ul>
         <li><code>->enable_images(false)</code> - Disable image uploads</li>
         <li><code>->enable_links(false)</code> - Disable link creation</li>
-        <li><code>->enable_code(false)</code> - Disable code blocks</li>
         <li><code>->min_height(300)</code> - Set minimum editor height in pixels</li>
         <li><code>->toolbar([...])</code> - Customize toolbar buttons</li>
         <li><code>->required()</code> - Make field required</li>

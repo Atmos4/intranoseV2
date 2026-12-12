@@ -23,6 +23,10 @@ class QuillEditorManager {
     const editors = document.querySelectorAll(selector);
     console.log(`Found ${editors.length} rich text editor(s) to initialize`);
 
+    if (editors.length > 0) {
+      this.watchStickyToolbarOffset();
+    }
+
     editors.forEach((element) => {
       // Skip if already initialized
       if (element.dataset.initialized === "true") {
@@ -32,6 +36,32 @@ class QuillEditorManager {
 
       this.initEditor(element);
     });
+  }
+
+  /**
+   * The toolbar sticks below the page's own sticky bars (top nav, then #page-actions,
+   * whose height varies): expose where they end as --richtext-toolbar-top
+   */
+  watchStickyToolbarOffset() {
+    this.stickyObserver ??= new ResizeObserver(() => this.updateStickyToolbarOffset());
+    // Pages are swapped by htmx: re-target the bars of the current page
+    this.stickyObserver.disconnect();
+    for (const bar of [document.getElementById("page-actions"), document.querySelector("nav.topnav")]) {
+      if (bar) this.stickyObserver.observe(bar);
+    }
+    this.updateStickyToolbarOffset();
+  }
+
+  updateStickyToolbarOffset() {
+    let top = 0;
+    const pageActions = document.getElementById("page-actions");
+    const topnav = document.querySelector("nav.topnav");
+    if (pageActions) {
+      top = (parseFloat(getComputedStyle(pageActions).top) || 0) + pageActions.offsetHeight;
+    } else if (topnav) {
+      top = topnav.offsetHeight;
+    }
+    document.documentElement.style.setProperty("--richtext-toolbar-top", `${top}px`);
   }
 
   /**
@@ -75,6 +105,8 @@ class QuillEditorManager {
       // Build Quill configuration
       const quillConfig = {
         theme: "snow",
+        // Keep the link tooltip inside the editor instead of overflowing onto the page
+        bounds: element,
         placeholder:
           textarea.getAttribute("placeholder") || "Commencez à écrire...",
         modules: {
@@ -106,6 +138,12 @@ class QuillEditorManager {
       const quill = new Quill(editorContainer, quillConfig);
 
       console.log("Quill initialized successfully:", quill);
+
+      // Link tooltip placeholder (Quill's default is "https://quilljs.com")
+      const linkInput = quill.theme.tooltip?.textbox;
+      if (linkInput) {
+        linkInput.dataset.link = "https://exemple.fr";
+      }
 
       // Store the instance with tracking
       this.editors.set(editorId, {
@@ -159,16 +197,12 @@ class QuillEditorManager {
    * Get default toolbar configuration
    */
   getDefaultToolbar(config) {
-    const toolbar = [["bold", "italic", "underline", "strike"]];
-
-    if (config.enableCode) {
-      toolbar.push(["blockquote", "code-block"]);
-    } else {
-      toolbar.push(["blockquote"]);
-    }
-
-    toolbar.push([{ list: "ordered" }, { list: "bullet" }]);
-    toolbar.push([{ header: [1, 2, 3, false] }]);
+    // Fallback only: RichTextField always sends its toolbar (with the colour palettes)
+    const toolbar = [
+      ["bold", "italic", "underline", "strike"],
+      [{ header: [1, 2, 3, false] }, "blockquote"],
+      [{ list: "ordered" }, { list: "bullet" }, { list: "check" }],
+    ];
 
     const buttons = [];
     if (config.enableLinks) {

@@ -69,8 +69,19 @@ class RichTextField extends TextAreaField
     public int $min_height = 200;
     public bool $enable_images = true;
     public bool $enable_links = true;
-    public bool $enable_code = false;
     public array $toolbar_options = [];
+
+    /** Readable on both the light and dark themes; false = default colour */
+    const TEXT_COLORS = [false, '#e03131', '#e8590c', '#2f9e44', '#1c7ed6', '#ae3ec9', '#868e96'];
+    /** Translucent so the theme's text colour stays readable on top of them */
+    const HIGHLIGHT_COLORS = [
+        false,
+        'rgba(255, 212, 59, 0.45)',
+        'rgba(81, 207, 102, 0.4)',
+        'rgba(77, 171, 247, 0.4)',
+        'rgba(255, 107, 107, 0.4)',
+        'rgba(204, 93, 232, 0.4)',
+    ];
     public ?string $session_id = null;
 
     function min_height(int $height): static
@@ -91,12 +102,6 @@ class RichTextField extends TextAreaField
         return $this;
     }
 
-    function enable_code(bool $enable = true): static
-    {
-        $this->enable_code = $enable;
-        return $this;
-    }
-
     function toolbar(array $options): static
     {
         $this->toolbar_options = $options;
@@ -111,9 +116,10 @@ class RichTextField extends TextAreaField
 
     function check(string $msg = null): void
     {
-        // More lenient validation for rich text HTML
-        // Strip allowed HTML tags and then check for script tags
-        $stripped = strip_tags($this->value ?? '', '<p><br><strong><em><u><s><ol><ul><li><blockquote><pre><code><a><img><h1><h2><h3>');
+        // An emptied editor still posts markup such as "<p><br></p>": treat it as empty
+        if (is_string($this->value) && trim(html_entity_decode(strip_tags($this->value, '<img>')), " \t\n\r\0\x0B\u{00A0}") === '') {
+            $this->value = '';
+        }
         if (preg_match('/<script>/i', $this->value ?? '')) {
             $this->set_error($msg ?? "Format invalide - scripts non autorisés");
         }
@@ -140,17 +146,17 @@ class RichTextField extends TextAreaField
             . ($this->valid() ? "" : " aria-invalid=\"true\" autofocus")
             . ($this->autocomplete ? " autocomplete=\"{$this->autocomplete}\"" : "")
             . ($this->disabled ? " disabled" : "")
-            . ($this->required ? " required" : "")
+            // No "required" attribute: the browser cannot report it on the hidden textarea and
+            // silently blocks the submit; required() is checked server-side instead
             . ($this->readonly ? " readonly" : "")
             . $this->render_attrs();
 
         $textarea = "<textarea {$textarea_attrs}>{$v}</textarea>";
-        $editor = "<div class='editor-container' id='{$editor_id}' style='background: var(--pico-background-color); min-height: {$this->min_height}px; border: 1px solid var(--pico-muted-border-color); border-radius: 4px;'></div>";
+        $editor = "<div class='editor-container' id='{$editor_id}' style='min-height: {$this->min_height}px;'></div>";
 
         $config = [
             'enableImages' => $this->enable_images,
             'enableLinks' => $this->enable_links,
-            'enableCode' => $this->enable_code,
             'toolbar' => $toolbar
         ];
 
@@ -174,15 +180,11 @@ class RichTextField extends TextAreaField
     private function buildDefaultToolbar(): array
     {
         $toolbar = [
-            ['bold', 'italic', 'underline', 'strike']
+            ['bold', 'italic', 'underline', 'strike'],
+            [['color' => self::TEXT_COLORS], ['background' => self::HIGHLIGHT_COLORS]],
+            [['header' => [1, 2, 3, false]], 'blockquote'],
+            [['list' => 'ordered'], ['list' => 'bullet'], ['list' => 'check']],
         ];
-
-        if ($this->enable_links) {
-            $toolbar[] = ['blockquote', 'code-block'];
-        }
-
-        $toolbar[] = [['list' => 'ordered'], ['list' => 'bullet']];
-        $toolbar[] = [['header' => [1, 2, 3, false]]];
 
         $buttons = [];
         if ($this->enable_links) {

@@ -9,7 +9,7 @@ foreach ($my_groups as $g) {
 }
 $subject = $v->text("conversation_name")->placeholder("Titre de la conversation");
 $groups_select = $v->select("groups")->multiple()->options($group_options)->label("Groupes")->required("Choisissez au moins un groupe");
-$input = $v->textarea("new_message")->placeholder("Message...")->attributes(["rows" => 10])->autocomplete("off");
+$input = $v->richtext("new_message")->placeholder("Message...")->min_height(200)->enable_images(false)->required("Le message est vide");
 
 $is_club = in_array(GroupService::CLUB_ID, $groups_select->value ?? [], true);
 if ($v->valid() && $is_club && count($groups_select->value) > 1) {
@@ -43,10 +43,6 @@ page("Nouvelle conversation")->css("group_messages.css")->enableHelp();
     <?= $v ?>
     <?= $subject ?>
     <?= $groups_select ?>
-    <small>
-        Le message doit être écrit en <a href='https://www.markdownguide.org/basic-syntax/' target="#">style
-            markdown</a>
-    </small>
     <?= $input->reset() ?>
     <button type="submit"><i class="fa fa-paper-plane"></i></button>
 </form>

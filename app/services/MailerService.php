@@ -212,7 +212,7 @@ class EmailTemplates
 
     private static function buildMessageEmailHtml(string $title, Message $message, string $footer): string
     {
-        $message_html = (new Parsedown())->text($message->content);
+        $message_html = richtext($message->content);
         $sender_name = htmlspecialchars($message->sender->first_name . ' ' . $message->sender->last_name);
         $sent_at = $message->sentAt->format("d/m H:i");
 

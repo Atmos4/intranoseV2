@@ -22,7 +22,7 @@ class MessageService
             <?php foreach ($messages as $message):
                 $fromMe = $message->sender == $me_user; ?>
                 <article>
-                    <?= (new Parsedown())->text($message->content) ?>
+                    <?= richtext($message->content) ?>
                     <footer style="display: flex;flex-direction: column;">
                         <small>
                             <?= $fromMe ? "Moi" : $message->sender->first_name ?>
