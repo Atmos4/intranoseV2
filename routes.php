@@ -156,7 +156,7 @@ Router::add('/documents/$doc_id/supprimer', __DIR__ . '/app/pages/shared_documen
 
 // Messages
 Router::add('/messages', __DIR__ . "/app/pages/messages/messages_overview.php");
-Router::add('/messages/nouveau', __DIR__ . "/app/pages/messages/group_message_edit.php");
+Router::add('/messages/nouveau', __DIR__ . "/app/pages/messages/group_conversation_new.php");
 Router::add('/messages/conversation/$conversation_id', __DIR__ . "/app/pages/messages/conversation_view.php");
 Router::add('/messages/conversation/$conversation_id/renommer', __DIR__ . "/app/pages/messages/conversation_edit.php");
 Router::add('/messages/conversation/$conversation_id/nouveau', __DIR__ . "/app/pages/messages/conversation_reply.php");

@@ -12,12 +12,12 @@ $input = $v->textarea("new_message")->placeholder("Message...")->attributes(["ro
 
 if ($v->valid()) {
     $message = $conversation->sendMessage($me_user, $input->value);
-    MessageService::sendConversationEmails($conversation, $message, "Nouveau message de groupe");
+    MessageService::sendConversationEmails($conversation, $message);
     Toast::success("Message envoyé 🚀");
     redirect($back);
 }
 
-page("Nouveau message")->css("group_messages.css");
+page($conversation->name ? "Nouveau message : " . $conversation->name : "Nouveau message")->css("group_messages.css");
 ?>
 <?= actions()->back($back) ?>
 <p><i class="fa fa-info-circle"></i> Ce message sera envoyé à tous les membres des groupes suivants :</p>

@@ -7,6 +7,7 @@ $group_options = [GroupService::CLUB_ID => GroupService::CLUB_NAME];
 foreach ($my_groups as $g) {
     $group_options[$g->id] = $g->name;
 }
+$subject = $v->text("conversation_name")->placeholder("Titre de la conversation");
 $groups_select = $v->select("groups")->multiple()->options($group_options)->label("Groupes")->required("Choisissez au moins un groupe");
 $input = $v->textarea("new_message")->placeholder("Message...")->attributes(["rows" => 10])->autocomplete("off");
 
@@ -15,36 +16,37 @@ if ($v->valid() && $is_club && count($groups_select->value) > 1) {
     $groups_select->set_error("« Tout le club » ne peut pas être combiné avec d'autres groupes");
 }
 if ($v->valid()) {
-    $subject = "Nouveau message de groupe";
     $selected_groups = $is_club ? [] : array_filter(
         $my_groups,
         fn($g) => in_array((string) $g->id, $groups_select->value, true)
     );
     $conversation = new Conversation();
     $conversation->is_club = $is_club;
+    $conversation->name = trim($subject->value ?? "");
     foreach ($selected_groups as $g) {
         $conversation->groups->add($g);
         $g->conversations->add($conversation);
     }
     em()->persist($conversation);
     $message = $conversation->sendMessage($me_user, $input->value);
-    MessageService::sendConversationEmails($conversation, $message, $subject);
+    MessageService::sendConversationEmails($conversation, $message);
     Toast::success("Message envoyé 🚀");
     redirect("/messages");
 }
 
-page("Nouveau message de groupe")->css("group_messages.css")->enableHelp();
+page("Nouvelle conversation")->css("group_messages.css")->enableHelp();
 ?>
 
 <?= actions()->back("/messages") ?>
-<p><i class="fa fa-info-circle"></i> Ce message sera envoyé à tous les membres des groupes sélectionnés.</p>
-<small>
-    Le message doit être écrit en <a href='https://www.markdownguide.org/basic-syntax/' target="#">style
-        markdown</a>
-</small>
+<p><i class="fa fa-info-circle"></i> Cette page crée une nouvelle conversation. Les messages seront envoyés à tous les membres des groupes sélectionnés.</p>
 <form method="post">
     <?= $v ?>
+    <?= $subject ?>
     <?= $groups_select ?>
+    <small>
+        Le message doit être écrit en <a href='https://www.markdownguide.org/basic-syntax/' target="#">style
+            markdown</a>
+    </small>
     <?= $input->reset() ?>
     <button type="submit"><i class="fa fa-paper-plane"></i></button>
 </form>
