@@ -121,8 +121,9 @@ class EventService
             ->from(EventEntry::class, 'e')
             ->join('e.event', 'ev')
             ->leftJoin('e.user', 'u')
-            ->leftJoin('u.activity_entries', 're', JOIN::WITH, 're.user = e.user and re.activity MEMBER OF ev.activities', 're.activity')
+            ->leftJoin('u.activity_entries', 're', Join::WITH, 're.user = e.user and re.activity MEMBER OF ev.activities', 're.activity')
             ->where('e.event = :eid')
+            ->orderBy('e.present', 'DESC')
             ->setParameters(['eid' => $event_id])
             ->getQuery()->getResult();
     }
