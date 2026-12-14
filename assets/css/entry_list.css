@@ -11,6 +11,6 @@
 }
 
 .entries-header {
-  display: grid;
-  justify-items: end;
+  display: flex;
+  justify-content: space-between;
 }

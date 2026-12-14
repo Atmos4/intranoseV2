@@ -32,5 +32,10 @@ test("declined entries show on the entry summary", async ({ page }) => {
   await expect(page.getByText("Inscription enregistrée")).toBeVisible();
 
   await page.locator("#entry-list-tab").click();
+  // not visible by default
+  await expect(page.getByText("E2E Member")).not.toBeVisible();
+
+  // toggle visibility
+  await page.locator("#show_hidden").click();
   await expect(page.getByText("E2E Member")).toBeVisible();
 });

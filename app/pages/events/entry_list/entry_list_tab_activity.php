@@ -4,7 +4,7 @@ include_once __DIR__ . "/TotalRow.php";
 $activityId = Component::prop("activity_id");
 $activityEntries = ActivityService::getActivityEntries($activityId);
 
-$show_all = true;
+$show_all = $_GET["show_hidden"] ?? false;
 ?>
 <?php if (!$activityEntries): ?>
     <p style="padding: 1rem" class="center">Pas d'inscrits sur cette activité</p>

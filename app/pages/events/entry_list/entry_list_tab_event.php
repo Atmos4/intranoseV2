@@ -4,7 +4,7 @@ $event = em()->find(Event::class, $eventId);
 $all_event_entries = EventService::getAllEntries($eventId);
 $options = check_auth(Access::$ADD_EVENTS) ? ["0", "1"] : ["❌", "✅"];
 
-$show_all = true;
+$show_all = $_GET["show_hidden"] ?? false;
 ?>
 <figure class="overflow-auto">
     <table>
