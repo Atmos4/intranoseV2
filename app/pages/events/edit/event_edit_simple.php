@@ -1,8 +1,9 @@
 <?php
 require_once __DIR__ . '/ActivityForm.php';
 restrict_access(Access::$ADD_EVENTS);
-$event_id = get_route_param("event_id", strict: false);
+$event_id = get_event_id_from_url();
 $event = $event_id ? em()->find(Event::class, $event_id) : null;
+$clone_event = is_event_clone();
 
 if ($event && $event->type == EventType::Complex) {
     force_404("This event is a complex event.");

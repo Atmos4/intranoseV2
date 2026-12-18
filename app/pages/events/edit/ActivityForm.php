@@ -165,3 +165,22 @@ function build_activity_validator(Validator $v, ?string $event_start, ?string $e
         "deadline" => $deadline,
     ];
 }
+
+function is_event_clone(): bool
+{
+    return isset($_GET["clone"]);
+}
+
+function get_event_id_from_url(): int
+{
+    if (isset($_GET["clone"])) {
+        $event_id = intval($_GET["clone"]);
+        if ($event_id === 0) {
+            force_404("Invalid 'clone' GET parameter");
+        }
+        return $event_id;
+    }
+
+    // else get from route, not strict in case of event creation
+    return intval(get_route_param("event_id", strict: false));
+}
