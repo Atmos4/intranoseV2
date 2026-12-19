@@ -3,6 +3,8 @@ $eventId = Component::prop("event_id");
 $event = em()->find(Event::class, $eventId);
 $all_event_entries = EventService::getAllEntries($eventId);
 $options = check_auth(Access::$ADD_EVENTS) ? ["0", "1"] : ["❌", "✅"];
+
+$show_all = $_GET["show_hidden"] ?? false;
 ?>
 <figure class="overflow-auto">
     <table>
@@ -25,12 +27,15 @@ $options = check_auth(Access::$ADD_EVENTS) ? ["0", "1"] : ["❌", "✅"];
 $totalTransport = 0;
 $totalAccomodation = 0;
 foreach ($all_event_entries as $entry): ?>
-                <?php if ($entry->present):
+                <?php if ($entry->present or $show_all):
                     $totalTransport += $entry->transport;
                     $totalAccomodation += $entry->accomodation ?>
-                    <tr class="clickable" tabindex=0 <?= UserModal::props($entry->user->id) ?>>
-                        <td>
-                            <?= $entry->user->last_name . " " . $entry->user->first_name ?>
+                    <tr class="clickable"
+                        tabindex=0
+                        <?= UserModal::props($entry->user->id) ?>
+                        style="<?=$entry->present ? "" : "opacity:0.7"?>">
+                        <td style="<?=$entry->present ? "" : "text-decoration-line: line-through"?>">
+                                <?= $entry->user->last_name . " " . $entry->user->first_name ?>
                         </td>
                         <?php if ($event->is_transport): ?>
                             <td class="center">

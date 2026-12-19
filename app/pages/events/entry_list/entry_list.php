@@ -52,7 +52,13 @@ $dropdown->link("#", "Copier le tableau", icon: "fa-clipboard", attributes: [
         "role" => "link",
     ])
 ?>
-<div class="entries-header"><?= $dropdown ?></div>
-<div id="tabs" hx-target="#tabs" hx-swap="innerHTML">
+<div class="entries-header">
+<label>
+  <input id="show_hidden" name="show_hidden" type="checkbox" role="switch"/>
+  Montrer toutes les réponses
+</label>
+<?= $dropdown ?>
+</div>
+<div id="tabs" hx-include="#show_hidden" hx-target="#tabs" hx-swap="innerHTML">
     <?= $is_simple ? component(__DIR__ . "/entry_list_tab_activity.php")->render(["activity_id" => EventService::getActivityIdList($event_id)[0]->id]) : component(__DIR__ . "/entry_list_tabs.php")->render(["event_id" => $event_id]) ?>
 </div>

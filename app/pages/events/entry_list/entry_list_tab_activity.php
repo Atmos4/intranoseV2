@@ -3,6 +3,8 @@ include_once __DIR__ . "/TotalRow.php";
 
 $activityId = Component::prop("activity_id");
 $activityEntries = ActivityService::getActivityEntries($activityId);
+
+$show_all = $_GET["show_hidden"] ?? false;
 ?>
 <?php if (!$activityEntries): ?>
     <p style="padding: 1rem" class="center">Pas d'inscrits sur cette activité</p>
@@ -22,7 +24,7 @@ endif ?>
             ob_start();
 $totalEntries = 0;
 foreach ($activityEntries as $entry): ?>
-                <?php if ($entry->present):
+                <?php if ($entry->present or $show_all):
                     $totalEntries++ ?>
                     <tr class="clickable" tabindex=0 <?= UserModal::props($entry->user->id) ?>>
                         <td>
