@@ -139,11 +139,11 @@ function build_activity_validator(Validator $v, ?string $event_start, ?string $e
 
     if ($event_start) {
         $start_date
-            ->min($event_start, "Doit être après la date de début de l'événement", true)
-            ->max($event_end, "Doit être avant la date de fin de l'événement", true);
+            ->min($event_start, "Doit être après la date de début de l'événement")
+            ->max($event_end, "Doit être avant la date de fin de l'événement");
         $end_date
-            ->min($event_start, "Doit être après la date de début de l'événement", true)
-            ->max($event_end, "Doit être avant la date de fin de l'événement", true);
+            ->min($event_start, "Doit être après la date de début de l'événement")
+            ->max($event_end, "Doit être avant la date de fin de l'événement");
     }
 
     $location_label = $v->text("{$p}location_label")->label("Nom du Lieu")->required();

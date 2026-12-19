@@ -29,7 +29,7 @@ class DateField extends Field
     /** Set lower date limit */
     public function min(?string $date, string $msg = null, bool $as_attr = false): static
     {
-        if ($this->should_test() && $date && strtotime($this->value) < strtotime($date)) {
+        if ($this->should_test() && $date && $this->value && strtotime($this->value) < strtotime($date)) {
             $this->set_error($msg ?? "Trop tôt");
         }
         if ($as_attr && $date) {
